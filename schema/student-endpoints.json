@@ -1,5 +1,12 @@
 {
-  "description": "五邑大学乘方科技教务系统学生桌面端（/new/）菜单、表格接口与字段字典（不含真实业务值）",
+  "description": "乘方科技教务系统学生桌面端（/new/）菜单、表格接口与字段字典（以五邑大学为参考实例，不含真实业务值）",
+  "referenceInstance": {
+    "name": "五邑大学",
+    "jxglHost": "jxgl.wyu.edu.cn",
+    "schoolKey": "WYU_",
+    "campusCode": "00001",
+    "note": "跨校适配时请核对实际菜单路由、二开模块、字段集合与脱敏策略"
+  },
   "generatedFrom": "2026-12-26 学生账号只读采样（默认最小分页 page=1&rows=1）",
   "stats": {
     "studentLeafMenusTotal": 41,

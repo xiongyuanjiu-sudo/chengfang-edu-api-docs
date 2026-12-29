@@ -1,6 +1,6 @@
 # 乘方科技教务系统 API 文档
 
-> 非官方文档。本文件基于对五邑大学教务系统（`jxgl.wyu.edu.cn`）实际请求的抓包记录（HAR）与逆向整理而成，用于客户端与教务系统对接的开发维护。接口为厂商私有协议，**不保证稳定**，随教务系统版本升级可能变化；调用前请以实际抓包为准。
+> 非官方文档。本文件以五邑大学（`jxgl.wyu.edu.cn`）为**参考实例**，基于实际请求抓包记录（HAR）与逆向整理而成。第 4~5 节（`/new/` 桌面端与 `/dev-api/appapi/` 移动端）在同代乘方科技教务系统中具有较高参考复用度；认证、学校标识、校区代码、风控与第 6 节（金智 Wisedu ehall）存在校际差异，跨校适配请先对照 [2.1 实例变量](#21-base-url-与实例变量) 与 [8. 附录：跨校适配检查清单](#8-附录跨校适配检查清单)。接口为厂商私有协议，**不保证稳定**，调用前请以实际抓包为准。
 >
 > 配套全量索引：学生桌面端 41 个叶子菜单、56 个接口的完整字段字典见 [docs/student-endpoints.md](docs/student-endpoints.md)，机器可读 schema 见 [schema/student-endpoints.json](schema/student-endpoints.json)。
 
@@ -24,8 +24,9 @@
   - [4.12 重修报名（bcbmxx）](#412-重修报名bcbmxx)
   - [4.13 学生端其余接口与字段字典](#413-学生端其余接口与字段字典)
 - [5. 移动端接口（/dev-api/appapi/）](#5-移动端接口dev-api-appapi)
-- [6. 出入校 / 场馆预约（ehall qljfwapp）](#6-出入校--场馆预约ehall-qljfwapp)
+- [6. 出入校 / 场馆预约（ehall qljfwapp，金智 Wisedu 非乘方组件）](#6-出入校--场馆预约ehall-qljfwapp金智-wisedu-非乘方组件)
 - [7. 附录：常用字段字典](#7-附录常用字段字典)
+- [8. 附录：跨校适配检查清单](#8-附录跨校适配检查清单)
 
 ---
 
@@ -35,16 +36,16 @@
 浏览器 / 客户端
       │
       ▼
-authserver.wyu.edu.cn  ──CAS 统一身份认证（登录页、验证码、票据下发）
+<authserver_host>      ──CAS 统一身份认证（登录页、验证码、票据下发）
       │  ST 票据
       ▼
-jxgl.wyu.edu.cn        ──乘方科技教务系统（教学业务，/new/ 桌面端 + /dev-api/appapi/ 移动端）
+<jxgl_host>            ──乘方科技教务系统（教学业务，/new/ 桌面端 + /dev-api/appapi/ 移动端）
       │
       ▼
-ehall.wyu.edu.cn       ──一站式服务大厅（/qljfwapp/ 出入校、场馆预约等流程应用）
+<ehall_host>           ──一站式服务大厅（金智 Wisedu /qljfwapp/，非乘方教务组件）
 ```
 
-- **桌面端**：CAS 登录后通过 Cookie 会话访问 `jxgl.wyu.edu.cn/new/...`。
+- **桌面端**：CAS 登录后通过 Cookie 会话访问 `<jxgl_host>/new/...`。
 - **移动端**：桌面会话基础上通过 `getIstoken` / `ssologin` 换取 `token`，后续请求携带 `token` 请求头访问 `/dev-api/appapi/...`。
 - **ehall 应用**：用同一 CAS 账号登录 ehall，访问子系统 `index.do` 建立应用会话后调用流程/数据接口。
 
@@ -54,14 +55,25 @@ ehall.wyu.edu.cn       ──一站式服务大厅（/qljfwapp/ 出入校、场�
 
 ## 2. 通用约定
 
-### 2.1 Base URL
+### 2.1 Base URL 与实例变量
 
-| 系统 | 地址 |
+文档后续示例统一使用占位符；对接其他乘方教务高校时，按实际抓包替换下表变量即可：
+
+| 占位符 | 含义 | 参考实例（五邑大学） |
+|---|---|---|
+| `<authserver_host>` | 统一身份认证（CAS）域名 | `authserver.wyu.edu.cn` |
+| `<jxgl_host>` | 乘方科技教务系统域名 | `jxgl.wyu.edu.cn` |
+| `<ehall_host>` | 一站式大厅域名（金智 Wisedu，可选） | `ehall.wyu.edu.cn` |
+| `<school_key>` | 选课 SPA 学校标识（`schoolKey`） | `WYU_` |
+| `<campus_code>` | 默认校区代码（`xqdm` / `szxqdm`） | `00001` |
+| `<xklxdm>` | 选课类型/批次代码 | 如 `02`（以选课入口页为准） |
+
+| 系统 | 地址模板 |
 |---|---|
-| 统一身份认证 | `https://authserver.wyu.edu.cn` |
-| 教务系统（桌面端） | `https://jxgl.wyu.edu.cn` |
-| 教务系统（移动端） | `https://jxgl.wyu.edu.cn/dev-api/appapi` |
-| 一站式大厅 | `https://ehall.wyu.edu.cn` |
+| 统一身份认证 | `https://<authserver_host>` |
+| 教务系统（桌面端） | `https://<jxgl_host>` |
+| 教务系统（移动端） | `https://<jxgl_host>/dev-api/appapi` |
+| 一站式大厅（独立系统） | `https://<ehall_host>` |
 
 ### 2.2 浏览器请求头模板
 
@@ -72,12 +84,12 @@ User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 Accept: application/json, text/javascript, */*; q=0.01
 Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
 X-Requested-With: XMLHttpRequest
-Origin: https://jxgl.wyu.edu.cn
+Origin: https://<jxgl_host>
 ```
 
 - 多数数据接口（`Datas` 系列）要求 `Referer` 为对应功能页面 URL，缺失或错误会被拒绝。
 - 移动端接口需要 `Content-Type: application/json;charset=UTF-8` 与 `token` 请求头。
-- ehall 接口需要 `Referer: https://ehall.wyu.edu.cn/qljfwapp/sys/lwWiseduCgyy/index.do` 与 `Origin: https://ehall.wyu.edu.cn`。
+- ehall 接口需要 `Referer: https://<ehall_host>/qljfwapp/sys/lwWiseduCgyy/index.do` 与 `Origin: https://<ehall_host>`。
 
 ### 2.3 会话失效特征（SESSION_EXPIRED）
 
@@ -128,7 +140,7 @@ Origin: https://jxgl.wyu.edu.cn
 ### 3.1 登录页获取（GET /authserver/login）
 
 ```
-GET https://authserver.wyu.edu.cn/authserver/login?service=<urlencoded 目标服务地址>
+GET https://<authserver_host>/authserver/login?service=<urlencoded 目标服务地址>
 ```
 
 从返回 HTML 中提取以下字段：
@@ -144,7 +156,7 @@ GET https://authserver.wyu.edu.cn/authserver/login?service=<urlencoded 目标服
 登录提交前可先探测当前账号是否需要验证码：
 
 ```
-GET https://authserver.wyu.edu.cn/authserver/checkNeedCaptcha.htl?username=<学号>&_=<毫秒时间戳>
+GET https://<authserver_host>/authserver/checkNeedCaptcha.htl?username=<学号>&_=<毫秒时间戳>
 ```
 
 响应 JSON：
@@ -169,7 +181,7 @@ iv   = 16 位随机字符(同字符集) 的 UTF-8 字节
 ### 3.3 登录提交（POST /authserver/login）
 
 ```
-POST https://authserver.wyu.edu.cn/authserver/login?service=<urlencoded>
+POST https://<authserver_host>/authserver/login?service=<urlencoded>
 Content-Type: application/x-www-form-urlencoded
 Referer: <登录页 URL>
 ```
@@ -193,7 +205,7 @@ Referer: <登录页 URL>
 ### 3.4 验证码图片（GET /authserver/getCaptcha.htl）
 
 ```
-GET https://authserver.wyu.edu.cn/authserver/getCaptcha.htl?<毫秒时间戳>
+GET https://<authserver_host>/authserver/getCaptcha.htl?<毫秒时间戳>
 ```
 
 - 返回 JPEG 图片（`Content-Type: image/jpeg`）。
@@ -206,10 +218,10 @@ GET https://authserver.wyu.edu.cn/authserver/getCaptcha.htl?<毫秒时间戳>
 登录提交 302 的 `Location` 即教务系统票据回调地址，跟随重定向即完成教务会话建立：
 
 ```
-GET https://jxgl.wyu.edu.cn/new/ssoLogin?ticket=ST-xxxx
+GET https://<jxgl_host>/new/ssoLogin?ticket=ST-xxxx
 ```
 
-建立后设置 `Referer: https://jxgl.wyu.edu.cn/new/welcome.page`，可先访问 `GET /new/welcome.page` 验证会话（页面中 `userName: 'xxx'` 可用于提取姓名）。
+建立后设置 `Referer: https://<jxgl_host>/new/welcome.page`，可先访问 `GET /new/welcome.page` 验证会话（页面中 `userName: 'xxx'` 可用于提取姓名）。
 
 ### 3.6 会话校验（GET /new/desktop/getMenu）
 
@@ -222,7 +234,7 @@ GET https://jxgl.wyu.edu.cn/new/ssoLogin?ticket=ST-xxxx
 **第一步：取 CAS 票据（service 指向 /app/）**
 
 ```
-GET https://authserver.wyu.edu.cn/authserver/login?service=https%3A%2F%2Fjxgl.wyu.edu.cn%2Fapp%2F
+GET https://<authserver_host>/authserver/login?service=https%3A%2F%2F<jxgl_host>%2Fapp%2F
 （allow_redirects=false）
 从 Location 的 query 中取 ticket=ST-xxx
 ```
@@ -230,7 +242,7 @@ GET https://authserver.wyu.edu.cn/authserver/login?service=https%3A%2F%2Fjxgl.wy
 **第二步：尝试直接获取（GET /dev-api/appapi/getIstoken）**
 
 ```
-GET https://jxgl.wyu.edu.cn/dev-api/appapi/getIstoken
+GET https://<jxgl_host>/dev-api/appapi/getIstoken
 ```
 
 若已存在 app 上下文，直接返回 `{"data": {"token": "..."}}` 或 `{"data": {"user": {"token": "..."}}}`。
@@ -238,13 +250,13 @@ GET https://jxgl.wyu.edu.cn/dev-api/appapi/getIstoken
 **第三步：票据换 token（POST /dev-api/appapi/ssologin）**
 
 ```
-POST https://jxgl.wyu.edu.cn/dev-api/appapi/ssologin
+POST https://<jxgl_host>/dev-api/appapi/ssologin
 Content-Type: application/json;charset=UTF-8
 
 {
   "ticket": "ST-xxx",
-  "service": "https://jxgl.wyu.edu.cn/app/",
-  "serverUrlPrefix": "https://authserver.wyu.edu.cn/authserver/serviceValidate",
+  "service": "https://<jxgl_host>/app/",
+  "serverUrlPrefix": "https://<authserver_host>/authserver/serviceValidate",
   "wxCode": null,
   "appId": null
 }
@@ -255,20 +267,20 @@ Content-Type: application/json;charset=UTF-8
 ### 3.8 ehall 登录
 
 ```
-GET https://authserver.wyu.edu.cn/authserver/login?service=<urlencoded ehall 登录地址>
+GET https://<authserver_host>/authserver/login?service=<urlencoded ehall 登录地址>
 ```
 
 其中 ehall 登录地址为：
 
 ```
-https://ehall.wyu.edu.cn/login?portalService=https%3A%2F%2Fehall.wyu.edu.cn%2Findex.html%23%2F
+https://<ehall_host>/login?portalService=https%3A%2F%2F<ehall_host>%2Findex.html%23%2F
 ```
 
-提交方式同 3.3（同一表单），成功后跟随重定向，要求最终 URL 含 `ehall.wyu.edu.cn`。随后必须建立两个子系统会话（关键步骤，缺一不可）：
+提交方式同 3.3（同一表单），成功后跟随重定向，要求最终 URL 含 `<ehall_host>`。随后必须建立两个子系统会话（关键步骤，缺一不可）：
 
 ```
-GET https://ehall.wyu.edu.cn/qljfwapp/sys/lwWiseduCgyy/index.do          （预约应用）
-GET https://ehall.wyu.edu.cn/qljfwapp/sys/emapflow/tasks/startFlow.do   （流程引擎）
+GET https://<ehall_host>/qljfwapp/sys/lwWiseduCgyy/index.do          （预约应用）
+GET https://<ehall_host>/qljfwapp/sys/emapflow/tasks/startFlow.do   （流程引擎）
 ```
 
 ---
@@ -282,7 +294,7 @@ GET https://ehall.wyu.edu.cn/qljfwapp/sys/emapflow/tasks/startFlow.do   （流�
 #### 4.1.1 获取菜单结构
 
 ```
-POST https://jxgl.wyu.edu.cn/new/desktop/getMenu
+POST https://<jxgl_host>/new/desktop/getMenu
 ```
 
 响应：
@@ -296,8 +308,8 @@ POST https://jxgl.wyu.edu.cn/new/desktop/getMenu
 #### 4.1.2 桌面日历（按日期课表）
 
 ```
-POST https://jxgl.wyu.edu.cn/new/desktop/getCalendar
-Referer: https://jxgl.wyu.edu.cn/new/desktop
+POST https://<jxgl_host>/new/desktop/getCalendar
+Referer: https://<jxgl_host>/new/desktop
 
 d1=2026-09-01 00:00:00
 d2=2026-09-02 00:00:00
@@ -310,7 +322,7 @@ d2=2026-09-02 00:00:00
 #### 4.2.1 周日期映射（学期周次 → 具体日期）
 
 ```
-POST https://jxgl.wyu.edu.cn/new/xlxx/getDatesOfWeek
+POST https://<jxgl_host>/new/xlxx/getDatesOfWeek
 
 xnxqdm=202601
 zc=5
@@ -334,13 +346,13 @@ zc=5
 先访问页面建立上下文：
 
 ```
-GET https://jxgl.wyu.edu.cn/new/student/xsgrkb/week.page?xnxqdm=202601&zc=5
+GET https://<jxgl_host>/new/student/xsgrkb/week.page?xnxqdm=202601&zc=5
 ```
 
 再取数据：
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/xsgrkb/getCalendarWeekDatas
+POST https://<jxgl_host>/new/student/xsgrkb/getCalendarWeekDatas
 Referer: <week.page 的完整 URL>
 
 xnxqdm=202601
@@ -376,8 +388,8 @@ d2=2026-09-13 00:00:00
 #### 4.2.3 班级课表目录页（HTML 解析）
 
 ```
-GET https://jxgl.wyu.edu.cn/new/student/xsgrkb/bjkb.page?xnxqdm=202601
-Referer: https://jxgl.wyu.edu.cn/new/student/xsgrkb/main.page
+GET https://<jxgl_host>/new/student/xsgrkb/bjkb.page?xnxqdm=202601
+Referer: https://<jxgl_host>/new/student/xsgrkb/main.page
 ```
 
 返回 HTML 约 100 KB，页面 `<select>` 下拉框包含全量筛选字典：
@@ -393,12 +405,12 @@ Referer: https://jxgl.wyu.edu.cn/new/student/xsgrkb/main.page
 #### 4.2.4 院系 / 专业 / 班级级联筛选
 
 ```
-POST https://jxgl.wyu.edu.cn/new/cascader/datas
-Referer: https://jxgl.wyu.edu.cn/new/student/xsgrkb/bjkb.page
+POST https://<jxgl_host>/new/cascader/datas
+Referer: https://<jxgl_host>/new/student/xsgrkb/bjkb.page
 
 guid=<触发级联的字段: xqdm / xsyxdm / zydm / ksnd>
 guids=xqdm,xsyxdm,zydm,ksnd,bjdm
-xqdm=00001
+xqdm=<campus_code>
 xsyxdm=<院系 ID，空串表示不限>
 xsyxdm.right=false
 zydm=<专业 ID，空串表示不限>
@@ -413,11 +425,11 @@ bjdm.right=false
 #### 4.2.5 班级周课表
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/xsgrkb/getBjCalendarWeekDatas
-Referer: https://jxgl.wyu.edu.cn/new/student/xsgrkb/bjkb.page?xnxqdm=202601
+POST https://<jxgl_host>/new/student/xsgrkb/getBjCalendarWeekDatas
+Referer: https://<jxgl_host>/new/student/xsgrkb/bjkb.page?xnxqdm=202601
 
 xnxqdm=202601
-szxqdm=00001
+szxqdm=<campus_code>
 zc=5
 xsyxdm=
 zydm=
@@ -427,14 +439,14 @@ d1=2026-09-06 00:00:00
 d2=2026-09-13 00:00:00
 ```
 
-- 实测只需传入 `xnxqdm`/`szxqdm`（校区代码，默认 `00001`）/`zc`/`bjdm`/`d1`/`d2`，`xsyxdm` 与 `zydm` 留空即可返回该班整周课表；整学期表格接口 `bjZthbDatas` 实测返回空 `rows`。
+- 实测只需传入 `xnxqdm`/`szxqdm`（校区代码 `<campus_code>`，参考值 `00001`）/`zc`/`bjdm`/`d1`/`d2`，`xsyxdm` 与 `zydm` 留空即可返回该班整周课表；整学期表格接口 `bjZthbDatas` 实测返回空 `rows`。
 - 响应格式与 4.2.2 个人周课表一致，仅包含课程、教师、教室与合班信息，不含学生名单。
 
 #### 4.2.6 全校课表（分页，可用于空教室计算）
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/xsgrkb/paginateQxkb
-Referer: https://jxgl.wyu.edu.cn/new/student/xsgrkb/qxkb.page?xnxqdm=202601&zc=&firstquery=true
+POST https://<jxgl_host>/new/student/xsgrkb/paginateQxkb
+Referer: https://<jxgl_host>/new/student/xsgrkb/qxkb.page?xnxqdm=202601&zc=&firstquery=true
 
 xnxqdm=202601
 xqdm=
@@ -464,13 +476,13 @@ order=asc
 先访问页面：
 
 ```
-GET https://jxgl.wyu.edu.cn/new/student/xskccj/main.page
+GET https://<jxgl_host>/new/student/xskccj/main.page
 ```
 
 再取数据：
 
 ```
-GET https://jxgl.wyu.edu.cn/new/student/xskccj/kccjDatas?xnxqdm=&source=kccjlist&primarySort=cjdm desc&page=1&rows=500
+GET https://<jxgl_host>/new/student/xskccj/kccjDatas?xnxqdm=&source=kccjlist&primarySort=cjdm desc&page=1&rows=500
 ```
 
 响应 `{ "rows": [...], "total": n }`。成绩行常用字段：
@@ -488,13 +500,13 @@ GET https://jxgl.wyu.edu.cn/new/student/xskccj/kccjDatas?xnxqdm=&source=kccjlist
 | `xf` | 学分 |
 | `wpj` | 是否未评教（`1` = 未评教，成绩缺失） |
 
-绩点换算规则（本地计算）：百分制 `(分数 - 50) / 10`，上限 5.0 下限 0；五级制 优秀=4.5 / 良好=3.5 / 中等=2.5 / 及格=1.5 / 不及格、不合格=0.0；60 分以下 0。
+绩点换算规则（参考实例五邑大学本地计算口径，各校政策不同需自行核对）：百分制 `(分数 - 50) / 10`，上限 5.0 下限 0；五级制 优秀=4.5 / 良好=3.5 / 中等=2.5 / 及格=1.5 / 不及格、不合格=0.0；60 分以下 0。
 
 #### 4.3.2 成绩分析单（HTML 页面）
 
 ```
-GET https://jxgl.wyu.edu.cn/new/student/xskccj/kccjfxd.page?cjdm=<成绩代码>
-Referer: https://jxgl.wyu.edu.cn/new/student/xskccj/kccjList.page
+GET https://<jxgl_host>/new/student/xskccj/kccjfxd.page?cjdm=<成绩代码>
+Referer: https://<jxgl_host>/new/student/xskccj/kccjList.page
 ```
 
 返回 HTML，含标题 `成绩分析单` 与一个表格（类型 / 名称 / 总人数 / 排名），通常 2 行：课程级 + 教学班级级。需用 HTML 解析提取。该接口建议加缓存（实测 TTL 5 分钟）避免频繁请求。
@@ -504,7 +516,7 @@ Referer: https://jxgl.wyu.edu.cn/new/student/xskccj/kccjList.page
 #### 4.4.1 考试安排
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/xsksrw/paginateXsksrw
+POST https://<jxgl_host>/new/student/xsksrw/paginateXsksrw
 ```
 
 无参数，直接返回 `{ "rows": [...], "total": n }`。
@@ -512,7 +524,7 @@ POST https://jxgl.wyu.edu.cn/new/student/xsksrw/paginateXsksrw
 #### 4.4.2 考级成绩
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/xskjcj/datas
+POST https://<jxgl_host>/new/student/xskjcj/datas
 ```
 
 无参数，直接返回 JSON。
@@ -522,8 +534,8 @@ POST https://jxgl.wyu.edu.cn/new/student/xskjcj/datas
 先访问页面，再取数据：
 
 ```
-GET  https://jxgl.wyu.edu.cn/new/student/xscxxf/main.page
-POST https://jxgl.wyu.edu.cn/new/student/xscxxf/datas
+GET  https://<jxgl_host>/new/student/xscxxf/main.page
+POST https://<jxgl_host>/new/student/xscxxf/datas
 
 page=1&rows=100&sort=sbxfdm&order=asc
 ```
@@ -533,8 +545,8 @@ page=1&rows=100&sort=sbxfdm&order=asc
 #### 4.5.1 未读计数
 
 ```
-GET https://jxgl.wyu.edu.cn/new/notice/countNotice?_=<毫秒时间戳>
-Referer: https://jxgl.wyu.edu.cn/new/welcome.page
+GET https://<jxgl_host>/new/notice/countNotice?_=<毫秒时间戳>
+Referer: https://<jxgl_host>/new/welcome.page
 ```
 
 响应：
@@ -550,8 +562,8 @@ Referer: https://jxgl.wyu.edu.cn/new/welcome.page
 #### 4.5.2 未读通知列表
 
 ```
-POST https://jxgl.wyu.edu.cn/new/notice/getNotRead
-Referer: https://jxgl.wyu.edu.cn/new/welcome.page
+POST https://<jxgl_host>/new/notice/getNotRead
+Referer: https://<jxgl_host>/new/welcome.page
 
 page=1&rows=2000
 ```
@@ -571,8 +583,8 @@ page=1&rows=2000
 #### 4.5.3 标记已读 / 清空
 
 ```
-POST https://jxgl.wyu.edu.cn/new/notice/doRead      （或 doClear）
-Referer: https://jxgl.wyu.edu.cn/new/notice/notice.page
+POST https://<jxgl_host>/new/notice/doRead      （或 doClear）
+Referer: https://<jxgl_host>/new/notice/notice.page
 
 ids=<逗号分隔的通知 ID，空表示全部>
 type=1        （1-4 的类别值）
@@ -585,7 +597,7 @@ type=1        （1-4 的类别值）
 #### 4.6.1 学籍信息（HTML 解析）
 
 ```
-GET https://jxgl.wyu.edu.cn/new/student/xjkpxx/edit.page
+GET https://<jxgl_host>/new/student/xjkpxx/edit.page
 ```
 
 返回 HTML 表单页，解析规则：
@@ -599,8 +611,8 @@ GET https://jxgl.wyu.edu.cn/new/student/xjkpxx/edit.page
 #### 4.6.2 家庭成员
 
 ```
-GET  https://jxgl.wyu.edu.cn/new/student/xjkpxx
-POST https://jxgl.wyu.edu.cn/new/student/xjkpxx/jtcyxxDatas
+GET  https://<jxgl_host>/new/student/xjkpxx
+POST https://<jxgl_host>/new/student/xjkpxx/jtcyxxDatas
 
 sort=jtcydm&order=asc
 ```
@@ -610,7 +622,7 @@ sort=jtcydm&order=asc
 #### 4.6.3 在线人数
 
 ```
-POST https://jxgl.wyu.edu.cn/new/login/getOnlineMembers
+POST https://<jxgl_host>/new/login/getOnlineMembers
 ```
 
 响应 `{ "data": <在线人数> }`。
@@ -620,8 +632,8 @@ POST https://jxgl.wyu.edu.cn/new/login/getOnlineMembers
 #### 4.7.1 计划列表（培养方案 + 个人计划）
 
 ```
-GET  https://jxgl.wyu.edu.cn/new/student/xsjxjh/main.page
-POST https://jxgl.wyu.edu.cn/new/student/xsjxjh/xsjxjhDatas
+GET  https://<jxgl_host>/new/student/xsjxjh/main.page
+POST https://<jxgl_host>/new/student/xsjxjh/xsjxjhDatas
 
 page=1&rows=100&sort=jxjhbh&order=asc
 ```
@@ -629,8 +641,8 @@ page=1&rows=100&sort=jxjhbh&order=asc
 #### 4.7.2 计划内课程
 
 ```
-GET  https://jxgl.wyu.edu.cn/new/student/xsjxjh/jxjhkc.page?jxjhdm=<计划代码>
-POST https://jxgl.wyu.edu.cn/new/student/xsjxjh/xsjxjhkcDatas?jxjhdm=<计划代码>
+GET  https://<jxgl_host>/new/student/xsjxjh/jxjhkc.page?jxjhdm=<计划代码>
+POST https://<jxgl_host>/new/student/xsjxjh/xsjxjhkcDatas?jxjhdm=<计划代码>
 
 primarySort=+rwdm+asc&page=1&rows=200&sort=kkxqmc1&order=asc
 ```
@@ -638,8 +650,8 @@ primarySort=+rwdm+asc&page=1&rows=200&sort=kkxqmc1&order=asc
 #### 4.7.3 计划 vs 培养方案对比
 
 ```
-GET  https://jxgl.wyu.edu.cn/new/student/xsjxjh/compare.page?jxjhdm=<计划代码>
-POST https://jxgl.wyu.edu.cn/new/student/xsjxjh/jhkcCompareDatas
+GET  https://<jxgl_host>/new/student/xsjxjh/compare.page?jxjhdm=<计划代码>
+POST https://<jxgl_host>/new/student/xsjxjh/jhkcCompareDatas
 
 jxjhdm=<计划代码>&mbdm=<目标代码>&mblx=jh&primarySort=+trwdm+asc+&page=1&rows=200&sort=sxnxqxh1&order=asc
 ```
@@ -650,7 +662,7 @@ jxjhdm=<计划代码>&mbdm=<目标代码>&mblx=jh&primarySort=+trwdm+asc+&page=1
 #### 4.7.4 全校培养方案目录（目标代码下拉）
 
 ```
-POST https://jxgl.wyu.edu.cn/new/combo/j31Combo?mblx=jh
+POST https://<jxgl_host>/new/combo/j31Combo?mblx=jh
 （空表单）
 ```
 
@@ -661,32 +673,32 @@ POST https://jxgl.wyu.edu.cn/new/combo/j31Combo?mblx=jh
 > 选课接口是独立的 SPA 应用，调用数据接口前必须完成一次「页面引导」建立上下文（同一会话同一 `xklxdm` 只需一次）：
 
 ```
-GET  https://jxgl.wyu.edu.cn/new/student/xsxk/                          （选课入口总览）
-GET  https://jxgl.wyu.edu.cn/xsxk.html?xklxdm=<类型代码>&bp=/&mode=list&schoolKey=WYU_
-GET  https://jxgl.wyu.edu.cn/xsxklistview.html?v=<毫秒时间戳>            （列表片段，Referer 为 xsxk.html）
+GET  https://<jxgl_host>/new/student/xsxk/                          （选课入口总览）
+GET  https://<jxgl_host>/xsxk.html?xklxdm=<类型代码>&bp=/&mode=list&schoolKey=<school_key>
+GET  https://<jxgl_host>/xsxklistview.html?v=<毫秒时间戳>            （列表片段，Referer 为 xsxk.html）
 ```
 
-其中 `schoolKey=WYU_` 为学校标识；`xklxdm` 常见值如 `02`（选课类型代码）。
+其中 `schoolKey=<school_key>` 为学校标识（参考实例为 `WYU_`）；`xklxdm` 为选课类型代码（参考实例常见如 `02`，跨校请从入口页链接提取）。
 
 以下数据接口统一请求头：
 
 ```
 Content-Type: application/x-www-form-urlencoded; charset=UTF-8
 X-Requested-With: XMLHttpRequest
-Referer: https://jxgl.wyu.edu.cn/xsxk.html?xklxdm=<xklxdm>&bp=/&mode=list&schoolKey=WYU_
+Referer: https://<jxgl_host>/xsxk.html?xklxdm=<xklxdm>&bp=/&mode=list&schoolKey=<school_key>
 ```
 
 #### 4.8.1 选课配置
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/xsxk/xklx/<xklxdm>/config
+POST https://<jxgl_host>/new/student/xsxk/xklx/<xklxdm>/config
 （空表单）
 ```
 
 #### 4.8.2 可选课程（分页 + 搜索）
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/xsxk/xklx/<xklxdm>/kxkc
+POST https://<jxgl_host>/new/student/xsxk/xklx/<xklxdm>/kxkc
 
 page=1&rows=50&sort=kcrwdm&order=asc
 searchKey=<字段名>&searchValue=<关键字>     （可选）
@@ -695,7 +707,7 @@ searchKey=<字段名>&searchValue=<关键字>     （可选）
 #### 4.8.3 已选课程
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/xsxk/xklx/<xklxdm>/yxkc
+POST https://<jxgl_host>/new/student/xsxk/xklx/<xklxdm>/yxkc
 
 sort=kcrwdm&order=asc
 ```
@@ -703,7 +715,7 @@ sort=kcrwdm&order=asc
 #### 4.8.4 选课
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/xsxk/xklx/<xklxdm>/add
+POST https://<jxgl_host>/new/student/xsxk/xklx/<xklxdm>/add
 
 kcrwdm=<课程任务代码>
 kcmc=<课程名称>
@@ -714,7 +726,7 @@ hlct=0
 #### 4.8.5 退选
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/xsxk/xklx/<xklxdm>/cancel
+POST https://<jxgl_host>/new/student/xsxk/xklx/<xklxdm>/cancel
 
 jxbdm=<教学班代码>
 kcrwdm=<课程任务代码>
@@ -724,7 +736,7 @@ kcmc=<课程名称>
 #### 4.8.6 教学日历（HTML 解析，只读不选课）
 
 ```
-GET https://jxgl.wyu.edu.cn/new/student/xsxk/jxrl?xnxqdm=<学期>&kcrwdm=<课程任务代码>
+GET https://<jxgl_host>/new/student/xsxk/jxrl?xnxqdm=<学期>&kcrwdm=<课程任务代码>
 Referer: <xsxk.html 地址>
 ```
 
@@ -744,8 +756,8 @@ Referer: <xsxk.html 地址>
 先访问查询页（可从中解析可选学期列表），再拉取分页数据：
 
 ```
-GET  https://jxgl.wyu.edu.cn/new/student/xskcrw/find.page?xnxqdm=<学期，可空>
-POST https://jxgl.wyu.edu.cn/new/student/xskcrw/skrwDatas
+GET  https://<jxgl_host>/new/student/xskcrw/find.page?xnxqdm=<学期，可空>
+POST https://<jxgl_host>/new/student/xskcrw/skrwDatas
 Referer: <find.page 的完整 URL>
 
 xnxqdm=<学期>
@@ -763,9 +775,9 @@ order=asc
 #### 4.8.8 批量查询上课时间（只读）
 
 ```
-GET https://jxgl.wyu.edu.cn/new/student/xsxk/sksj?kcrwdms=<逗号分隔的课程任务代码>&xnxqdm=<学期>
+GET https://<jxgl_host>/new/student/xsxk/sksj?kcrwdms=<逗号分隔的课程任务代码>&xnxqdm=<学期>
 X-Requested-With: XMLHttpRequest
-Referer: https://jxgl.wyu.edu.cn/new/student/bcbmxx/bcbmadd2.page
+Referer: https://<jxgl_host>/new/student/bcbmxx/bcbmadd2.page
 ```
 
 返回对应课程任务的上课时间排课行（JSON 数组或 `{ "rows": [...] }`），常用于重修/选课前做时间冲突检查。
@@ -775,8 +787,8 @@ Referer: https://jxgl.wyu.edu.cn/new/student/bcbmxx/bcbmadd2.page
 #### 4.9.1 评教列表
 
 ```
-GET  https://jxgl.wyu.edu.cn/new/student/teapj
-POST https://jxgl.wyu.edu.cn/new/student/teapj/pjDatas
+GET  https://<jxgl_host>/new/student/teapj
+POST https://<jxgl_host>/new/student/teapj/pjDatas
 
 xnxqdm=<学期>&primarySort=+kcrwdm+asc&page=1&rows=100&sort=jkrq&order=asc
 ```
@@ -784,7 +796,7 @@ xnxqdm=<学期>&primarySort=+kcrwdm+asc&page=1&rows=100&sort=jkrq&order=asc
 #### 4.9.2 提交评教
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/teapj/pjSave
+POST https://<jxgl_host>/new/student/teapj/pjSave
 （表单数据为评教问卷内容）
 ```
 
@@ -793,8 +805,8 @@ POST https://jxgl.wyu.edu.cn/new/student/teapj/pjSave
 #### 4.9.3 体测成绩
 
 ```
-GET  https://jxgl.wyu.edu.cn/new/student/xstccj
-POST https://jxgl.wyu.edu.cn/new/student/xstccj/datas
+GET  https://<jxgl_host>/new/student/xstccj
+POST https://<jxgl_host>/new/student/xstccj/datas
 
 page=1&rows=100&sort=xnxqdm&order=asc
 ```
@@ -804,8 +816,8 @@ page=1&rows=100&sort=xnxqdm&order=asc
 列表：
 
 ```
-GET  https://jxgl.wyu.edu.cn/new/student/xsqjsq
-POST https://jxgl.wyu.edu.cn/new/student/xsqjsq/datas
+GET  https://<jxgl_host>/new/student/xsqjsq
+POST https://<jxgl_host>/new/student/xsqjsq/datas
 
 page=1&rows=100&sort=k501.cjsj&order=desc
 ```
@@ -813,14 +825,14 @@ page=1&rows=100&sort=k501.cjsj&order=desc
 新增（参数为请假表单字段，含 `pk` 等上下文参数）：
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/xsqjsq/add
+POST https://<jxgl_host>/new/student/xsqjsq/add
 （请假表单参数）
 ```
 
 删除：
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/xsqjsq/delete
+POST https://<jxgl_host>/new/student/xsqjsq/delete
 
 action=2&pk=<请假记录 ID>
 ```
@@ -828,14 +840,14 @@ action=2&pk=<请假记录 ID>
 附件下载（请假附件）：
 
 ```
-GET https://jxgl.wyu.edu.cn/new/download?filename=<文件路径>
+GET https://<jxgl_host>/new/download?filename=<文件路径>
 ```
 
 #### 4.9.5 学业预警记录
 
 ```
-GET  https://jxgl.wyu.edu.cn/new/student/xsyjjcsq/list.page
-POST https://jxgl.wyu.edu.cn/new/student/xsyjjcsq/datas
+GET  https://<jxgl_host>/new/student/xsyjjcsq/list.page
+POST https://<jxgl_host>/new/student/xsyjjcsq/datas
 
 page=1&rows=100&sort=xnxqdm&order=asc
 ```
@@ -847,8 +859,8 @@ page=1&rows=100&sort=xnxqdm&order=asc
 > 用于读取「课程转换」后的成绩（含未评教按 0 分处理的场景）。成绩转换菜单列表页表格接口为 `GET /new/student/xscjzgx/cjzgxList`（见 [docs/student-endpoints.md](docs/student-endpoints.md)），与下述 `xncjList` 职责不同。
 
 ```
-GET  https://jxgl.wyu.edu.cn/new/student/xscjzgx/xncjzgx.page
-POST https://jxgl.wyu.edu.cn/new/student/xscjzgx/xncjList
+GET  https://<jxgl_host>/new/student/xscjzgx/xncjzgx.page
+POST https://<jxgl_host>/new/student/xscjzgx/xncjList
 
 xnxqdm=<学期>&page=1&rows=200&sort=cjsj&order=asc
 ```
@@ -864,7 +876,7 @@ xnxqdm=<学期>&page=1&rows=200&sort=cjsj&order=asc
 #### 4.11.1 上传
 
 ```
-POST https://jxgl.wyu.edu.cn/new/upload/upload?ext=jpg,gif,png,bmp,jpeg,pdf,zip,rar
+POST https://<jxgl_host>/new/upload/upload?ext=jpg,gif,png,bmp,jpeg,pdf,zip,rar
 Content-Type: multipart/form-data; boundary=----<随机>
 
 表单字段：id=WU_FILE_0, name=<文件名>, type=<MIME>, lastModifiedDate=(空), size=<字节数>
@@ -876,28 +888,28 @@ Content-Type: multipart/form-data; boundary=----<随机>
 #### 4.11.2 下载
 
 ```
-GET https://jxgl.wyu.edu.cn/new/download?filename=<文件路径>
+GET https://<jxgl_host>/new/download?filename=<文件路径>
 ```
 
 返回文件二进制内容。
 
 ### 4.12 重修报名（bcbmxx）
 
-> 调用以下接口前需先访问入口页 `GET https://jxgl.wyu.edu.cn/new/student/bcbmxx/` 建立重修模块上下文（页面下拉同时包含可选学期）。
+> 调用以下接口前需先访问入口页 `GET https://<jxgl_host>/new/student/bcbmxx/` 建立重修模块上下文（页面下拉同时包含可选学期）。
 
 #### 4.12.1 管理规定与报名资格检查
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/bcbmxx/checkglgd
-Referer: https://jxgl.wyu.edu.cn/new/student/bcbmxx/
+POST https://<jxgl_host>/new/student/bcbmxx/checkglgd
+Referer: https://<jxgl_host>/new/student/bcbmxx/
 （空表单）
 ```
 
 响应 JSON 中 `code >= 0` 表示需阅读/确认管理规定。
 
 ```
-GET https://jxgl.wyu.edu.cn/new/student/bcbmxx/xssfzx?isfzxsbm=1
-Referer: https://jxgl.wyu.edu.cn/new/student/bcbmxx/
+GET https://<jxgl_host>/new/student/bcbmxx/xssfzx?isfzxsbm=1
+Referer: https://<jxgl_host>/new/student/bcbmxx/
 X-Requested-With: XMLHttpRequest
 ```
 
@@ -906,8 +918,8 @@ X-Requested-With: XMLHttpRequest
 #### 4.12.2 已报名记录列表
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/bcbmxx/datas
-Referer: https://jxgl.wyu.edu.cn/new/student/bcbmxx/
+POST https://<jxgl_host>/new/student/bcbmxx/datas
+Referer: https://<jxgl_host>/new/student/bcbmxx/
 
 xnxqdm=<学期>&page=1&rows=100&sort=xsxm&order=desc
 ```
@@ -917,10 +929,10 @@ xnxqdm=<学期>&page=1&rows=100&sort=xsxm&order=desc
 先访问第一步页面建立上下文，再查计划课程列表：
 
 ```
-GET https://jxgl.wyu.edu.cn/new/student/bcbmxx/bcbmadd1.page?xnxqdm=<学期>&issqkk=0&isjzkbct=0&iskxq=0&xdfsdms=&yxkbctbl=100
-Referer: https://jxgl.wyu.edu.cn/new/student/bcbmxx/
+GET https://<jxgl_host>/new/student/bcbmxx/bcbmadd1.page?xnxqdm=<学期>&issqkk=0&isjzkbct=0&iskxq=0&xdfsdms=&yxkbctbl=100
+Referer: https://<jxgl_host>/new/student/bcbmxx/
 
-POST https://jxgl.wyu.edu.cn/new/student/bcbmxx/queryJhkcList
+POST https://<jxgl_host>/new/student/bcbmxx/queryJhkcList
 Referer: <上述 bcbmadd1.page 完整 URL>
 
 maxXnxqdm=<学期>&xdfsdm=<修读方式代码，可空>&jhlx=&iskxq=0&cxbmfs=&gbxq=0&xnxqdm=&page=1&rows=100&sort=xnxqdm1,kcbh&order=asc
@@ -929,8 +941,8 @@ maxXnxqdm=<学期>&xdfsdm=<修读方式代码，可空>&jhlx=&iskxq=0&cxbmfs=&gb
 #### 4.12.4 单门课程可报校验
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/bcbmxx/isAble
-Referer: https://jxgl.wyu.edu.cn/new/student/bcbmxx/bcbmadd1.page
+POST https://<jxgl_host>/new/student/bcbmxx/isAble
+Referer: https://<jxgl_host>/new/student/bcbmxx/bcbmadd1.page
 
 kcdm=<课程代码>&xnxqdm=<学期>&isjzkbct=0
 ```
@@ -940,10 +952,10 @@ kcdm=<课程代码>&xnxqdm=<学期>&isjzkbct=0
 先访问第二步页面（带入 4.12.3 返回的课程元数据），再查教学班：
 
 ```
-GET https://jxgl.wyu.edu.cn/new/student/bcbmxx/bcbmadd2.page?zxs=<总学时>&xf=<学分>&kcdm=<课程代码>&kcptdm=<课程平台代码>&kkbmdm=<开课部门代码>&rwdm=<任务代码>&xqdm=<校区代码>&xqmc=<校区名称>&kcmc=<课程名称>&issqkk=0&isjzkbct=0&yxkbctbl=100&iskxq=0&xdfsdms=&xnxqdm=<学期>&maxXnxqdm=<学期>&cxbmfs=&cxbmfsmc=&zcj=<原成绩>&sffsx=<是否分数项>&gbxq=0&jzgb=0&zdxzfz=0
-Referer: https://jxgl.wyu.edu.cn/new/student/bcbmxx/bcbmadd1.page
+GET https://<jxgl_host>/new/student/bcbmxx/bcbmadd2.page?zxs=<总学时>&xf=<学分>&kcdm=<课程代码>&kcptdm=<课程平台代码>&kkbmdm=<开课部门代码>&rwdm=<任务代码>&xqdm=<校区代码>&xqmc=<校区名称>&kcmc=<课程名称>&issqkk=0&isjzkbct=0&yxkbctbl=100&iskxq=0&xdfsdms=&xnxqdm=<学期>&maxXnxqdm=<学期>&cxbmfs=&cxbmfsmc=&zcj=<原成绩>&sffsx=<是否分数项>&gbxq=0&jzgb=0&zdxzfz=0
+Referer: https://<jxgl_host>/new/student/bcbmxx/bcbmadd1.page
 
-POST https://jxgl.wyu.edu.cn/new/student/bcbmxx/queryJxbList?xnxqdm=<学期>&kcdm=<课程代码>&kcptdm=<课程平台代码>&zxs=<总学时>&issqkk=0&iskxq=0&kkbmdm=<开课部门代码>&jzgb=0
+POST https://<jxgl_host>/new/student/bcbmxx/queryJxbList?xnxqdm=<学期>&kcdm=<课程代码>&kcptdm=<课程平台代码>&zxs=<总学时>&issqkk=0&iskxq=0&kkbmdm=<开课部门代码>&jzgb=0
 Referer: <上述 bcbmadd2.page 响应 URL>
 
 page=1&rows=100&sort=rwdm&order=asc
@@ -954,8 +966,8 @@ page=1&rows=100&sort=rwdm&order=asc
 #### 4.12.6 提交重修报名
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/bcbmxx/selectedJxb
-Referer: https://jxgl.wyu.edu.cn/new/student/bcbmxx/bcbmadd2.page
+POST https://<jxgl_host>/new/student/bcbmxx/selectedJxb
+Referer: https://<jxgl_host>/new/student/bcbmxx/bcbmadd2.page
 
 xnxqdm=<学期>&jxbdm=<教学班代码>&kcrwdm=<课程任务代码>&rwdm=<任务代码>&kcmc=<课程名称>&kcdm=<课程代码>&zxs=<总学时>&xf=<学分>
 ```
@@ -963,8 +975,8 @@ xnxqdm=<学期>&jxbdm=<教学班代码>&kcrwdm=<课程任务代码>&rwdm=<任务
 #### 4.12.7 退选重修
 
 ```
-POST https://jxgl.wyu.edu.cn/new/student/bcbmxx/unSelected
-Referer: https://jxgl.wyu.edu.cn/new/student/bcbmxx/
+POST https://<jxgl_host>/new/student/bcbmxx/unSelected
+Referer: https://<jxgl_host>/new/student/bcbmxx/
 
 xid=<已报名记录行 ID>&lx=<类型标识>
 ```
@@ -1000,7 +1012,7 @@ xid=<已报名记录行 ID>&lx=<类型标识>
 统一约定：
 
 ```
-Base: https://jxgl.wyu.edu.cn/dev-api/appapi
+Base: https://<jxgl_host>/dev-api/appapi
 请求头: Content-Type: application/json;charset=UTF-8
        token: <3.7 获取的移动端 token>
        X-Requested-With: XMLHttpRequest
@@ -1010,7 +1022,7 @@ Base: https://jxgl.wyu.edu.cn/dev-api/appapi
 ### 5.1 绩点（GPA）
 
 ```
-POST https://jxgl.wyu.edu.cn/dev-api/appapi/Studentcj/cjjdDatas
+POST https://<jxgl_host>/dev-api/appapi/Studentcj/cjjdDatas
 
 { "ckfs": "1", "ckjh": "01" }
 ```
@@ -1020,7 +1032,7 @@ POST https://jxgl.wyu.edu.cn/dev-api/appapi/Studentcj/cjjdDatas
 ### 5.2 加权成绩
 
 ```
-POST https://jxgl.wyu.edu.cn/dev-api/appapi/Studentcj/cjxfcjDatas
+POST https://<jxgl_host>/dev-api/appapi/Studentcj/cjxfcjDatas
 
 { "ckfs": "1", "ckjh": "01" }
 ```
@@ -1030,7 +1042,7 @@ POST https://jxgl.wyu.edu.cn/dev-api/appapi/Studentcj/cjxfcjDatas
 ### 5.3 学分分布（按课程类别）
 
 ```
-POST https://jxgl.wyu.edu.cn/dev-api/appapi/Studentcj/kcdlxfDatas
+POST https://<jxgl_host>/dev-api/appapi/Studentcj/kcdlxfDatas
 
 {}
 ```
@@ -1038,7 +1050,7 @@ POST https://jxgl.wyu.edu.cn/dev-api/appapi/Studentcj/kcdlxfDatas
 ### 5.4 学分分布（按修读方式）
 
 ```
-POST https://jxgl.wyu.edu.cn/dev-api/appapi/Studentcj/xdfsxfDatas
+POST https://<jxgl_host>/dev-api/appapi/Studentcj/xdfsxfDatas
 
 {}
 ```
@@ -1046,27 +1058,27 @@ POST https://jxgl.wyu.edu.cn/dev-api/appapi/Studentcj/xdfsxfDatas
 ### 5.5 学业情况（培养进度）
 
 ```
-GET https://jxgl.wyu.edu.cn/dev-api/appapi/Studentxxqk/xxqkdatas
+GET https://<jxgl_host>/dev-api/appapi/Studentxxqk/xxqkdatas
 ```
 
 ### 5.6 触发学业计算（服务端）
 
 ```
-GET https://jxgl.wyu.edu.cn/dev-api/appapi/Studentxxqk/calculate
+GET https://<jxgl_host>/dev-api/appapi/Studentxxqk/calculate
 ```
 
 ---
 
-## 6. 出入校 / 场馆预约（ehall qljfwapp）
+## 6. 出入校 / 场馆预约（ehall qljfwapp，金智 Wisedu 非乘方组件）
 
-> 以体育场馆预约应用（`lwWiseduCgyy`）为例，出入校申请等流程应用结构相同。
+> **独立系统提示**：本节接口属于**金智（Wisedu）**一站式大厅生态（`lwWiseduCgyy`、`emapflow`），**不是乘方科技教务系统的一部分**。其他高校即使使用乘方教务，也未必部署相同的大厅应用或流程 `defKey`。以参考实例体育场馆预约应用（`lwWiseduCgyy`）为例，出入校申请等流程应用结构相同。
 
 数据接口统一格式：
 
 ```
-POST https://ehall.wyu.edu.cn/qljfwapp/sys/lwWiseduCgyy/modules/<path>
-Referer: https://ehall.wyu.edu.cn/qljfwapp/sys/lwWiseduCgyy/index.do
-Origin: https://ehall.wyu.edu.cn
+POST https://<ehall_host>/qljfwapp/sys/lwWiseduCgyy/modules/<path>
+Referer: https://<ehall_host>/qljfwapp/sys/lwWiseduCgyy/index.do
+Origin: https://<ehall_host>
 Accept: application/json, text/javascript, */*; q=0.01
 Content-Type: application/x-www-form-urlencoded; charset=UTF-8
 X-Requested-With: XMLHttpRequest
@@ -1129,8 +1141,8 @@ VERIFICATION=<校验串>
 ### 6.5 提交预约（流程发起）
 
 ```
-POST https://ehall.wyu.edu.cn/qljfwapp/sys/emapflow/tasks/startFlow.do
-Referer: https://ehall.wyu.edu.cn/qljfwapp/sys/lwWiseduCgyy/index.do
+POST https://<ehall_host>/qljfwapp/sys/emapflow/tasks/startFlow.do
+Referer: https://<ehall_host>/qljfwapp/sys/lwWiseduCgyy/index.do
 
 formData=<URL 编码后的 JSON 字符串，包含 6.4 全部字段>
 id=start
@@ -1205,7 +1217,7 @@ PAY_STATUS=CG_QX
 | `bjdm` | 行政班内部 ID（用于班级课表查询） |
 | `xsyxdm` / `zydm` | 院系代码 / 专业代码 |
 | `rxnf` / `ksnd` | 入学年份 / 开设年度 |
-| `szxqdm` / `xqdm` | 所在校区代码 / 校区代码（如 `00001`） |
+| `szxqdm` / `xqdm` | 所在校区代码 / 校区代码（`<campus_code>`，参考值 `00001`） |
 | `xdfsdm` | 修读方式代码 |
 | `rwdm` | 任务代码（计划课程/重修任务键） |
 | `kcptdm` / `kkbmdm` | 课程平台代码 / 开课部门代码 |
@@ -1220,6 +1232,32 @@ PAY_STATUS=CG_QX
 | `bkdm` / `bkbmdm` | 补考代码 / 补考报名代码 |
 | `kjbmdm` | 考级报名代码 |
 | `ydrq` / `ydjzrq` / `ydsm` | 学籍异动日期 / 截止日期 / 说明 |
+
+---
+
+## 8. 附录：跨校适配检查清单
+
+将本文档用于其他高校的乘方科技教务系统时，建议按以下顺序逐项抓包确认：
+
+1. **网络与域名**
+   - 确认 `<jxgl_host>` 与 `<authserver_host>`，以及校外访问是否强制经过 WebVPN / ZeroTrust 代理。
+2. **统一身份认证（第 3 节）**
+   - 核对 CAS 厂商、登录表单字段、密码加密方式（是否仍为 `pwdEncryptSalt` + AES-128-CBC）、图形/滑块验证码开关（`captchaSwitch`）及是否支持企业微信/短信等二次验证。
+   - 确认教务回调地址是否为 `/new/ssoLogin?ticket=...`，以及移动端 `service` 是否为 `https://<jxgl_host>/app/`。
+3. **学校与校区标识（第 2.1、4.2、4.8 节）**
+   - 从选课入口页 `/new/student/xsxk/` 渲染的跳转链接中提取该校实际的 `<school_key>` 和 `<xklxdm>`。
+   - 从班级课表页 `bjkb.page` 或 `/new/cascader/datas` 下拉框中提取该校真实的 `<campus_code>`（`xqdm` / `szxqdm`）。
+4. **桌面端菜单与二开模块（第 4 节 & [docs/student-endpoints.md](docs/student-endpoints.md)）**
+   - 先调用 `POST /new/desktop/getMenu` 对比菜单 URL；主干查询接口（课表、成绩、考试、学籍、培养方案）通常复用度较高，但二开模块（重修 `bcbmxx`、成绩转换 `xscjzgx`、大创/实习/问卷）及字段集可能随版本增减。
+5. **移动端接口（第 5 节）**
+   - 确认目标高校是否开放 `/dev-api/appapi/` 以及 `getIstoken` / `ssologin` 的参数与返回结构。
+6. **业务规则与字段差异**
+   - 核对绩点换算口径（`4.0` 制 vs `5.0` 制、五级制映射）与未评教字段（`wpj`）表现。
+   - 核对目标高校各接口的敏感字段脱敏策略，勿假设与参考实例一致。
+7. **风控与节流（第 2.4、2.6 节）**
+   - 本文档的 `0.55 ~ 1.0 秒` 安全间隔、翻页 `≥ 300 ms` 间隔与 `300 秒` 冷却期均基于参考实例实测；新学校请先低频探测再确定限速策略。
+8. **一站式大厅（第 6 节）**
+   - 确认对方高校是否同样采用金智（Wisedu）`ehall` + `emapflow`；若不是，第 6 节整节需独立抓包重写。
 
 ---
 
