@@ -1,6 +1,8 @@
 # 乘方科技教务系统 API 文档
 
 > 非官方文档。本文件基于对五邑大学教务系统（`jxgl.wyu.edu.cn`）实际请求的抓包记录（HAR）与逆向整理而成，用于客户端与教务系统对接的开发维护。接口为厂商私有协议，**不保证稳定**，随教务系统版本升级可能变化；调用前请以实际抓包为准。
+>
+> 配套全量索引：学生桌面端 41 个叶子菜单、56 个接口的完整字段字典见 [docs/student-endpoints.md](docs/student-endpoints.md)，机器可读 schema 见 [schema/student-endpoints.json](schema/student-endpoints.json)。
 
 ## 目录
 
@@ -20,6 +22,7 @@
   - [4.10 成绩更正（转换成绩）](#410-成绩更正转换成绩)
   - [4.11 文件下载 / 上传](#411-文件下载--上传)
   - [4.12 重修报名（bcbmxx）](#412-重修报名bcbmxx)
+  - [4.13 学生端其余接口与字段字典](#413-学生端其余接口与字段字典)
 - [5. 移动端接口（/dev-api/appapi/）](#5-移动端接口dev-api-appapi)
 - [6. 出入校 / 场馆预约（ehall qljfwapp）](#6-出入校--场馆预约ehall-qljfwapp)
 - [7. 附录：常用字段字典](#7-附录常用字段字典)
@@ -108,6 +111,15 @@ Origin: https://jxgl.wyu.edu.cn
 - 全校课表等连续翻页接口（如 `paginateQxkb`）页间建议至少间隔 `300 ms`，避免同秒内背靠背翻页触发 WAF 300 秒封禁。
 - 选课/预约等高峰期接口勿并发直连，全局串行限速。
 - 评教提交等写操作遇 `404` 直接报错，不要重试（避免触发 WAF）。
+
+### 2.7 响应结构与客户端脱敏
+
+- **常见响应容器**：
+  - 分页表格：`{ "rows": [...], "total": n }`（绝大多数 `Datas` 接口）
+  - 根级数组：`[...]`（如 `/new/xlxx/getDatesOfWeek`、`/new/pkrw/getJwbKc`、`/new/student/xskccj/cjbgDatas`）
+  - 非分页业务对象：`{ "code": 0/-1, "message": "...", "data": ... }`
+- **只读接口方法容忍**：本文档第 4 节按页面 JS 抓包标注 `POST` 的多个只读查询接口（如 `paginateXsksrw`、`xskjcj/datas`、`xscxxf/datas`、`jtcyxxDatas`、`xsjxjhDatas`、`skrwDatas`、`xstccj/datas`、`xsqjsq/datas`、`xsyjjcsq/datas`、`xlxx/getDatesOfWeek`），实测同样支持 `GET` 返回 `200`；建议仍以页面实际方法为准。
+- **日志与缓存脱敏**：部分学生端接口会下发敏感命名字段（如 `sfzh`、`jtcylxdh`、`csrq`、`jtdz`），且并非所有字段都带 `*` 掩码（详见 [docs/student-endpoints.md §5](docs/student-endpoints.md#5-客户端日志与缓存脱敏提示)）。客户端应避免将原始响应体明文写入日志或缓存。
 
 ---
 
@@ -482,7 +494,7 @@ GET https://jxgl.wyu.edu.cn/new/student/xskccj/kccjDatas?xnxqdm=&source=kccjlist
 
 ```
 GET https://jxgl.wyu.edu.cn/new/student/xskccj/kccjfxd.page?cjdm=<成绩代码>
-Referer: https://jxgl.wyu.edu.cn/new/student/xskccj/kcjList.page
+Referer: https://jxgl.wyu.edu.cn/new/student/xskccj/kccjList.page
 ```
 
 返回 HTML，含标题 `成绩分析单` 与一个表格（类型 / 名称 / 总人数 / 排名），通常 2 行：课程级 + 教学班级级。需用 HTML 解析提取。该接口建议加缓存（实测 TTL 5 分钟）避免频繁请求。
@@ -578,7 +590,7 @@ GET https://jxgl.wyu.edu.cn/new/student/xjkpxx/edit.page
 
 返回 HTML 表单页，解析规则：
 
-- 抓所有 `<input id="..." value="...">` 与 `<input name="..." value="...">` 字段（实测 57+ 个字段，如 `xm` 姓名、`xh` 学号、`xb` 性别、`csrq` 出生日期、`mz` 民族、`jg` 籍贯等）
+- 抓所有 `<input id="..." value="...">` 与 `<input name="..." value="...">` 字段（实测 57+ 个字段，如 `xm` 姓名、`xh` 学号、`xb` 性别、`csrq` 出生日期、`mz` 民族、`jg` 籍贯等；其中带 `name` 的 `input`/`select` 共 48 个，完整字段名见 [docs/student-endpoints.md](docs/student-endpoints.md)）
 - 抓 `<select name="..."><option selected>` 选中项文本
 - 抓 `<input type="radio" checked>` 选中项
 - 学号在页面以 `<label>` 形式展示（`学号：<label>xxx</label>`），需单独提取
@@ -832,7 +844,7 @@ page=1&rows=100&sort=xnxqdm&order=asc
 
 ### 4.10 成绩更正（转换成绩）
 
-> 用于读取「课程转换」后的成绩（含未评教按 0 分处理的场景）。
+> 用于读取「课程转换」后的成绩（含未评教按 0 分处理的场景）。成绩转换菜单列表页表格接口为 `GET /new/student/xscjzgx/cjzgxList`（见 [docs/student-endpoints.md](docs/student-endpoints.md)），与下述 `xncjList` 职责不同。
 
 ```
 GET  https://jxgl.wyu.edu.cn/new/student/xscjzgx/xncjzgx.page
@@ -956,6 +968,30 @@ Referer: https://jxgl.wyu.edu.cn/new/student/bcbmxx/
 
 xid=<已报名记录行 ID>&lx=<类型标识>
 ```
+
+### 4.13 学生端其余接口与字段字典
+
+除 4.1~4.12 已给出完整请求流程的接口外，学生桌面端（`/new/`）其余菜单的 **39 个接口**（含补考报名、考级报名、学籍变动、免听/免修/缓考申请、选退申请、缴费记录、考勤明细、竞赛报名、大创项目、实习见习、问卷调查、反馈附议、教师评选、操作日志等）及主文档已收录接口的**完整后端响应字段与前端列定义**已统一整理至：
+
+- [docs/student-endpoints.md](docs/student-endpoints.md)：41 个叶子菜单覆盖表、56 个接口摘要索引、按模块字段字典（含推荐 `Referer` 与前端隐藏列标注）、脱敏提醒
+- [schema/student-endpoints.json](schema/student-endpoints.json)：同源轻量机器可读 JSON schema（不含真实业务值）
+
+其中除本文档已展开的 17 个接口外，另有 7 个在默认无参采样下已直接返回非空字段：
+
+| 接口路径 | 模块 | 推荐 `Referer` | 响应容器 | 返回字段数 |
+|---|---|---|---|---:|
+| `/new/student/xsbkbmxx/datas` | 补考报名 | `/new/student/xsbkbmxx/xsbkbmlist.page` | `rows_list` | 36 |
+| `/new/student/xsxjydsq/datas` | 学籍变动 | `/new/student/xsxjydsq/` | `rows_list` | 32 |
+| `/new/student/xsmtsq/datas` | 免听申请 | `/new/student/xsmtsq/xsmtsqlist.page` | `rows_list` | 20 |
+| `/new/student/xskjbm/datas` | 考级报名 | `/new/student/xskjbm/` | `rows_list` | 19 |
+| `/new/student/xsgrkb/zthbDatas` | 课表查询（整学期汇总） | `/new/student/xsgrkb/week.page` | — | 16 |
+| `/new/student/xsxqzccx/datas` | 学期注册 | `/new/student/xsxqzccx/list.page` | `rows_list` | 5 |
+| `/new/pkrw/getJwbKc` | 课表查询（教务班课程） | `/new/student/xsgrkb/jwbkb.page` | `root_list` | 2 |
+
+已知边界说明：
+- `/new/student/xsxk/`：非选课开放期间无可用批次链接。
+- `/new/student/xsyxteapx/listTeaxx`：返回 HTML 教师卡片片段而非 JSON，需先选定学期（无参 `GET` 返回 `500`）。
+- `/new/student/xsczrz/datas`：默认无参查询易超时，不建议高频或并发请求。
 
 ---
 
@@ -1175,6 +1211,15 @@ PAY_STATUS=CG_QX
 | `kcptdm` / `kkbmdm` | 课程平台代码 / 开课部门代码 |
 | `zxs` | 总学时 |
 | `xid` | 重修已报名记录行 ID |
+| `rownum_` | 服务端分页行号 |
+| `shztdm` / `shztmc` / `dqshjd` | 审核状态代码 / 审核状态名称 / 当前审核节点 |
+| `opration` | 前端操作列字段名（系统原始拼写如此） |
+| `sfzh` | 身份证号（敏感字段，注意脱敏） |
+| `jtcylxdh` | 家庭成员联系电话（敏感字段，注意脱敏） |
+| `csrq` / `jtdz` | 出生日期 / 家庭地址（敏感字段，注意脱敏） |
+| `bkdm` / `bkbmdm` | 补考代码 / 补考报名代码 |
+| `kjbmdm` | 考级报名代码 |
+| `ydrq` / `ydjzrq` / `ydsm` | 学籍异动日期 / 截止日期 / 说明 |
 
 ---
 
